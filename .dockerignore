@@ -1,0 +1,8 @@
+data
+backups
+.env
+.git
+*.md
+*.sh
+*.ps1
+*.tar.gz

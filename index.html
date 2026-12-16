@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de charge</title>
+<meta name="claude:search" content="Application de plan de charge d'équipe : on saisit la capacité annuelle de chaque équipier et la charge annuelle de chaque application, lissées sur 12 mois, puis on relie les équipiers aux applications. Une synthèse mois par mois montre la surcharge et la sous-charge, avec un graphique et des tableaux. Outil simple de capacity planning.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--mute:light-dark(#5a6170,#9aa3b8);
+--pale:light-dark(#eef2ff,#141a2e);--line:light-dark(#d7dcea,#262e48);--cob:#1240e0;--cobInk:light-dark(#1240e0,#7d9bff);
+--card:light-dark(#ffffff,#0f1424);
+--s1:light-dark(#257de0,#338ced);--over:light-dark(#dc3c3d,#eb6263);
+--d3:light-dark(#c62f30,#f07c7c);--d2:light-dark(#ec8a8a,#a83b3c);--d1:light-dark(#f8d2d2,#5a2526);
+--u1:light-dark(#d5e6fb,#1d3354);--u2:light-dark(#8ebcf2,#22528f);--u3:light-dark(#2370cd,#4b98ee);
+--mid:light-dark(#efefef,#262a36);--warn:light-dark(#9a3412,#fdba74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+header{background:var(--cob);color:#fff}
+.bar{max-width:1400px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.brand{font-family:"Space Grotesk";font-weight:700;font-size:20px;margin-right:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+nav a:hover{background:rgba(255,255,255,.14)}
+nav a[aria-current=page]{background:#fff;color:#1240e0}
+.hsel{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:7px 10px;min-height:40px;font-size:16px}
+.hsel option{color:#000}
+main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
+.status{font-size:13px;color:var(--mute);margin:0 0 12px;display:flex;gap:8px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:#0aac23;display:inline-block;flex:none}
+.dot.local{background:#f2a600}.dot.wait{background:var(--mute)}
+input[type=text],input[type=number]{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:16px;min-height:40px}
+.btn{background:var(--cob);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:500;min-height:40px}
+.btn.sec{background:transparent;color:var(--cobInk);border:1px solid var(--line)}
+.btn.danger{background:var(--over)}
+.btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
+:focus-visible{outline:2px solid var(--cobInk);outline-offset:2px}
+.title{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px;margin:4px 0 14px}
+.title h1{font-size:clamp(26px,3.6vw,40px);letter-spacing:-.02em;flex:1 1 420px}
+.title p{margin:6px 0 0;color:var(--mute);flex-basis:100%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:18px}
+.kpi{background:var(--card);padding:12px 14px}
+.kpi b{display:block;font-family:"Space Grotesk";font-size:28px;font-weight:600;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.o b{color:var(--over)}.kpi.u b{color:var(--u3)}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:18px;background:var(--card)}
+.panel h2{font-size:18px;margin-bottom:4px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.legend i.line{height:2px;border-radius:0;vertical-align:3px;background:var(--ink)}
+#chart{width:100%;height:290px;display:block}
+#chart text{fill:var(--mute);font-size:12px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:7px;z-index:50;display:none;max-width:280px;line-height:1.4}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+thead th{background:var(--pale);font-weight:600;font-size:13px}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl{border:1px solid var(--line);border-radius:10px}
+.heat td.c{text-align:center;font-variant-numeric:tabular-nums;font-weight:500;border-left:2px solid var(--card);min-width:50px}
+.heat tr.tot td{font-weight:600;background:var(--pale)}
+.c.d1{background:var(--d1)}.c.d2{background:var(--d2)}.c.d3{background:var(--d3);color:#fff}
+.c.u1{background:var(--u1)}.c.u2{background:var(--u2)}.c.u3{background:var(--u3);color:#fff}
+.c.z{background:var(--mid);color:var(--mute)}.c.e{color:var(--mute)}
+.c.none{background:repeating-linear-gradient(45deg,var(--d1) 0 5px,transparent 5px 10px);color:var(--over);font-weight:700}
+.cur{box-shadow:inset 0 -3px var(--cobInk)}
+.grid td{padding:4px}
+.grid td.name{padding:6px 8px;min-width:200px;max-width:320px;white-space:normal}
+.grid .nm{background:none;border:0;padding:0;font-weight:600;cursor:pointer;text-align:left;color:var(--ink)}
+.grid .nm:hover{color:var(--cobInk);text-decoration:underline}
+.grid .role{display:block;font-size:12px;color:var(--mute)}
+.grid input.m,.grid input.a{width:58px;min-height:34px;padding:4px 6px;text-align:right;border:1px solid transparent;background:var(--pale);border-radius:5px;font-size:15px;font-variant-numeric:tabular-nums}
+.grid input.a{width:72px;font-weight:600;border-color:var(--line);background:var(--card)}
+.grid input.m.lk{background:transparent;border-color:var(--cobInk);font-weight:600}
+.grid input:focus{border-color:var(--cobInk);background:var(--card);outline:none}
+.gap{font-size:13px;white-space:nowrap}
+.gap b{color:var(--warn)}
+.gap.ok{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-width:340px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:20px;padding:2px 10px;font-size:12px;cursor:pointer;min-height:28px}
+.chip.on{background:var(--cob);border-color:var(--cob);color:#fff}
+.who{display:block;font-size:12px;color:var(--mute);white-space:normal}
+.who.no{color:var(--over)}
+.links th,.links td{padding:4px 6px}
+.links thead th{position:sticky;top:0;z-index:2;vertical-align:bottom}
+.links .app{position:sticky;left:0;background:var(--card);z-index:1;min-width:200px;max-width:280px;white-space:normal}
+.links thead .app{z-index:3;background:var(--pale)}
+.links th.mem{text-align:center;min-width:92px;max-width:120px;white-space:normal;font-size:12px;line-height:1.25}
+.links th.mem .role{display:block;color:var(--mute);font-weight:400}
+.links th.mem button{margin-top:4px}
+.links td.ck{text-align:center;border-left:1px solid var(--line)}
+.links td.ck label{display:flex;align-items:center;justify-content:center;min-height:40px;cursor:pointer}
+.links input[type=checkbox]{width:20px;height:20px;accent-color:var(--cob);cursor:pointer}
+.links tr:hover td{background:color-mix(in srgb,var(--pale) 70%,transparent)}
+.links td.ck.on{background:color-mix(in srgb,var(--cob) 12%,transparent)}
+.links .cnt{font-size:12px;color:var(--mute);display:block}
+.links .cnt.no{color:var(--over)}
+.lt{max-height:72vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 12px;padding:12px;background:var(--pale);border-radius:10px}
+.bar2 label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.bar2 select{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:16px;min-height:40px}
+.empty{text-align:center;padding:50px 20px;border:2px dashed var(--line);border-radius:12px}
+.empty h2{font-size:26px;margin-bottom:8px}.empty p{color:var(--mute);max-width:560px;margin:0 auto 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.empty .row{justify-content:center}
+dialog{border:0;border-radius:12px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,13,24,.55)}
+.dlg{padding:20px}.dlg h2{font-size:22px;margin-bottom:12px}
+.form{display:grid;gap:10px}
+.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.acts .left{margin-right:auto}
+.mini{font-size:13px;color:var(--mute)}
+.help{background:var(--pale);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:14px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:60;display:none;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.brand{width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">Plan de charge</div>
+    <nav id="nav">
+      <a href="#synthese">Synthèse</a>
+      <a href="#equipe">Équipe</a>
+      <a href="#applications">Applications</a>
+      <a href="#affectations">Affectations</a>
+    </nav>
+    <select class="hsel" id="year" aria-label="Année"></select>
+  </div>
+</header>
+<main>
+  <p class="status" id="status"><span class="dot wait"></span> Chargement des données…</p>
+  <div id="view"></div>
+</main>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<script>
+{
+/* ---------- utilitaires ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const num=v=>{if(v==null||v==='')return 0;const n=typeof v==='number'?v:parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
+const valid=v=>String(v).trim()===''||isFinite(parseFloat(String(v).replace(/\s/g,'').replace(',','.')));
+const r2=n=>Math.round(n*100)/100;
+const fmt=n=>(Math.round(n*10)/10).toLocaleString('fr-FR');
+const fmtS=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const now=new Date();const CY=now.getFullYear(),CM=now.getMonth();
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)};
+const prefs=(()=>{try{return JSON.parse(localStorage.getItem('pdc2-prefs')||'{}')}catch(e){return{}}})();
+const savePrefs=()=>{try{localStorage.setItem('pdc2-prefs',JSON.stringify(prefs))}catch(e){}};
+
+/* ---------- état ---------- */
+const S={members:[],apps:[],ready:false,mode:'wait'};
+let YEAR=prefs.year||CY;
+
+/* ---------- lissage ----------
+   plan[année] = {a: total annuel, m: 12 valeurs, l: 12 drapeaux "modifié à la main"} */
+const blank=()=>({a:0,m:Array(12).fill(0),l:Array(12).fill(false)});
+const plan=(e,y=YEAR)=>(e.plan&&e.plan[y])||blank();
+const hasPlan=(e,y)=>!!(e.plan&&e.plan[y]);
+function ensure(e,y=YEAR){e.plan=e.plan||{};if(!e.plan[y])e.plan[y]=blank();return e.plan[y]}
+/* répartit `total` sur les mois idx, par demi-journées, le reste sur les premiers mois */
+function distribute(total,idx){const out={};if(!idx.length)return out;const U=Math.round(Math.max(0,total)*2);const b=Math.floor(U/idx.length);let x=U-b*idx.length;idx.forEach(i=>{out[i]=(b+(x>0?1:0))/2;if(x>0)x--});return out}
+function relisser(p,keepLocked){if(!keepLocked)p.l=Array(12).fill(false);const locked=p.m.reduce((s,v,i)=>s+(p.l[i]?v:0),0);const idx=[...Array(12).keys()].filter(i=>!p.l[i]);const d=distribute(p.a-locked,idx);idx.forEach(i=>p.m[i]=d[i])}
+const ecart=p=>r2(p.a-sum(p.m));
+
+/* ---------- stockage ---------- */
+let db=null,colM=null,colA=null;
+const LS='pdc2-data';
+function localLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S.members=d.members||[];S.apps=d.apps||[]}}catch(e){}}
+let lsT;function localSave(){clearTimeout(lsT);lsT=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify({members:S.members,apps:S.apps}))}catch(e){toast('Sauvegarde locale impossible')}},300)}
+const chains=new Map(),timers=new Map();
+function enqueue(key,fn){const p=(chains.get(key)||Promise.resolve()).then(fn).catch(handleErr);chains.set(key,p);return p}
+async function retry(fn){for(let i=0;;i++){try{return await fn()}catch(e){const c=e&&e.code;if(i<5&&(c==='unavailable'||c==='resource_exhausted')){await new Promise(r=>setTimeout(r,400*(i+1)+Math.random()*300));continue}throw e}}}
+function handleErr(e){console.error(e);const c=e&&e.code;toast(c==='quota_exceeded'?'Espace de stockage plein.':'Enregistrement impossible pour le moment ('+(c||'erreur')+').')}
+const body=e=>{const o=JSON.parse(JSON.stringify(e));delete o.id;return o};
+/* serveur de l'équipe (mode api) */
+let REV=0,pending=0;
+async function api(method,url,b){let r;try{r=await fetch(url,{method,headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined,cache:'no-store',credentials:'same-origin'})}catch(e){throw{code:'unavailable'}}
+  if(r.status>=500||r.status===429)throw{code:'unavailable'};if(!r.ok)throw{code:r.status===401?'auth':'invalid_argument'};return r.json()}
+async function apiWrite(method,url,b){pending++;try{const d=await api(method,url,b);if(d&&d.rev===REV+1)REV=d.rev}finally{pending--}}
+const apiPath=k=>'api/'+(k==='m'?'membres':'applications')+'/';
+function save(kind,e,delay=400){
+  if(S.mode!=='db'&&S.mode!=='api'){localSave();return}
+  const k=kind+e.id;clearTimeout(timers.get(k));
+  timers.set(k,setTimeout(()=>{timers.delete(k);const b=body(e);
+    if(S.mode==='api')enqueue(k,()=>retry(()=>apiWrite('PUT',apiPath(kind)+encodeURIComponent(e.id),b)));
+    else{const col=kind==='m'?colM:colA;enqueue(k,()=>retry(()=>col.doc(e.id).set(b)))}},delay));
+}
+function remove(kind,id){if(S.mode!=='db'&&S.mode!=='api'){localSave();return}clearTimeout(timers.get(kind+id));
+  if(S.mode==='api')enqueue(kind+id,()=>retry(()=>apiWrite('DELETE',apiPath(kind)+encodeURIComponent(id))));
+  else{const col=kind==='m'?colM:colA;enqueue(kind+id,()=>retry(()=>col.doc(id).delete()))}}
+const sortO=a=>a.sort((x,y)=>(x.o??0)-(y.o??0));
+async function initApi(){
+  if(!/^https?:$/.test(location.protocol))return false;
+  let d;try{d=await api('GET','api/data')}catch(e){return false}
+  if(!d||!Array.isArray(d.members)||!Array.isArray(d.apps))return false;
+  S.mode='api';REV=d.rev;S.members=sortO(d.members);S.apps=sortO(d.apps);S.ready=true;setStatus();render();
+  const poll=async()=>{if(pending||timers.size)return;try{const r=await api('GET','api/rev');if(r.rev!==REV){const n=await api('GET','api/data');if(pending||timers.size)return;REV=n.rev;S.members=sortO(n.members);S.apps=sortO(n.apps);softRender()}setStatus()}catch(e){$('#status').innerHTML='<span class="dot local"></span> Serveur injoignable : vos dernières modifications seront renvoyées dès son retour.'}};
+  setInterval(poll,15000);addEventListener('focus',poll);
+  return true;
+}
+function setStatus(){const e=$('#status');
+  if(S.mode==='db')e.innerHTML='<span class="dot"></span> Données enregistrées dans votre espace privé, retrouvées à chaque visite.';
+  else if(S.mode==='api')e.innerHTML='<span class="dot"></span> Données partagées sur le serveur de l\'équipe. Les modifications des autres apparaissent sous 15 secondes.';
+  else if(S.mode==='local')e.innerHTML='<span class="dot local"></span> Stockage en ligne indisponible ici : données gardées dans ce navigateur seulement.';}
+const rows=snap=>snap.docs.map(d=>Object.assign(JSON.parse(JSON.stringify(d.data()||{})),{id:d.id})).sort((a,b)=>(a.o??0)-(b.o??0));
+let dirty=false;
+const editing=()=>{const a=document.activeElement;return a&&a.closest&&a.closest('#view')&&a.tagName==='INPUT'};
+function softRender(){if(editing()){dirty=true;return}if(view()==='affectations'&&$('#linksT')&&S.members.length&&S.apps.length)drawLinks();else render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!editing()){dirty=false;softRender()}},60));
+async function initStore(){
+  let user=null;try{[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}catch(e){db=null}
+  let id=null;try{id=user?await user.id():null}catch(e){}
+  if(!db||!id){S.mode='local';localLoad();S.ready=true;setStatus();render();return}
+  S.mode='db';const root=db.doc('data/users/'+id+'/equipe');colM=root.collection('membres');colA=root.collection('applications');
+  const got={m:false,a:false};
+  const tmo=setTimeout(()=>{if(!S.ready)$('#status').innerHTML='<span class="dot local"></span> Les données mettent du temps à arriver. Elles s\'afficheront dès que possible.'},10000);
+  const check=()=>{if(got.m&&got.a&&!S.ready){S.ready=true;clearTimeout(tmo);setStatus()}};
+  const onErr=e=>{console.error(e);clearTimeout(tmo);$('#status').innerHTML='<span class="dot local"></span> Connexion au stockage perdue : rechargez la page plus tard.'};
+  colM.onSnapshot(s=>{S.members=rows(s);if(!s.metadata.fromCache)got.m=true;check();softRender()},onErr);
+  colA.onSnapshot(s=>{S.apps=rows(s);if(!s.metadata.fromCache)got.a=true;check();softRender()},onErr);
+}
+
+/* ---------- calcul : affectation optimale mois par mois (flot maximal) ---------- */
+function allocate(i){
+  const M=S.members,A=S.apps,n=2+M.length+A.length,src=0,snk=n-1;
+  const cap=Array.from({length:n},()=>new Float64Array(n));
+  M.forEach((m,j)=>{cap[src][1+j]=plan(m).m[i];(m.apps||[]).forEach(aid=>{const k=A.findIndex(a=>a.id===aid);if(k>=0)cap[1+j][1+M.length+k]=1e9})});
+  A.forEach((a,k)=>cap[1+M.length+k][snk]=plan(a).m[i]);
+  const flow=Array.from({length:n},()=>new Float64Array(n));
+  for(;;){const prev=new Int32Array(n).fill(-1);prev[src]=src;const q=[src];
+    while(q.length&&prev[snk]<0){const u=q.shift();for(let v=0;v<n;v++)if(prev[v]<0&&cap[u][v]-flow[u][v]>1e-9){prev[v]=u;q.push(v)}}
+    if(prev[snk]<0)break;let f=Infinity;for(let v=snk;v!==src;v=prev[v])f=Math.min(f,cap[prev[v]][v]-flow[prev[v]][v]);
+    for(let v=snk;v!==src;v=prev[v]){flow[prev[v]][v]+=f;flow[v][prev[v]]-=f}}
+  const used=M.map((m,j)=>flow[src][1+j]),covered=A.map((a,k)=>flow[1+M.length+k][snk]);
+  const by=A.map((a,k)=>M.map((m,j)=>({nom:m.nom,v:flow[1+j][1+M.length+k]})).filter(x=>x.v>1e-6));
+  return{used,covered,by};
+}
+function compute(){
+  const months=[...Array(12).keys()].map(allocate);
+  const capM=S.members.map(m=>plan(m).m.slice()),chA=S.apps.map(a=>plan(a).m.slice());
+  const T={cap:[],ch:[],cov:[],manque:[],libre:[]};
+  for(let i=0;i<12;i++){T.cap[i]=sum(capM.map(x=>x[i]));T.ch[i]=sum(chA.map(x=>x[i]));T.cov[i]=sum(months[i].covered);T.manque[i]=r2(T.ch[i]-T.cov[i]);T.libre[i]=r2(T.cap[i]-sum(months[i].used))}
+  return{months,capM,chA,T};
+}
+
+/* ---------- rendu ---------- */
+const VIEWS=['synthese','equipe','applications','affectations'];
+const view=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)?h:'synthese'};
+function years(){const ys=new Set([CY-1,CY,CY+1,YEAR]);for(const e of [...S.members,...S.apps])for(const y in (e.plan||{}))ys.add(+y);return[...ys].sort()}
+function render(){
+  const v=view();
+  for(const a of document.querySelectorAll('#nav a')){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+  $('#year').innerHTML=years().map(y=>`<option${y==YEAR?' selected':''}>${y}</option>`).join('');
+  const el=$('#view');if(!S.ready){el.innerHTML='';return}
+  if(!S.members.length&&!S.apps.length&&v==='synthese')return renderEmpty(el);
+  if(v==='synthese')renderSynth(el);else if(v==='affectations')renderLinks(el);else renderGrid(el,v==='equipe'?'m':'a');
+}
+$('#year').onchange=e=>{YEAR=+e.target.value;prefs.year=YEAR;savePrefs();render()};
+function renderEmpty(el){
+  el.innerHTML=`<div class="empty"><h2>Commencez par votre équipe</h2>
+  <p>1. Ajoutez vos équipiers avec leur capacité annuelle en jours. 2. Ajoutez vos applications avec leur charge annuelle. 3. Indiquez sur quelles applications travaille chaque équipier. La synthèse montre alors, mois par mois, si l'équipe tient la charge.</p>
+  <div class="row"><button class="btn" id="e1">Ajouter un équipier</button><button class="btn sec" id="e2">Ajouter une application</button><button class="btn sec" id="e3">Voir un exemple fictif</button></div></div>`;
+  $('#e1').onclick=()=>{location.hash='equipe';setTimeout(()=>editEntity('m',null),0)};
+  $('#e2').onclick=()=>{location.hash='applications';setTimeout(()=>editEntity('a',null),0)};
+  $('#e3').onclick=loadDemo;
+}
+
+/* ----- synthèse ----- */
+function cellCls(d,ref){if(!d)return' z';const r=Math.abs(d)/Math.max(ref,1);return d>0?(r>.25?' d3':r>.1?' d2':' d1'):(r>.4?' u3':r>.15?' u2':' u1')}
+const curCls=i=>YEAR===CY&&i===CM?' cur':'';
+function renderSynth(el){
+  const {months,capM,chA,T}=compute();
+  const tCap=sum(T.cap),tCh=sum(T.ch),tMan=sum(T.manque),tLib=sum(T.libre);
+  const nOver=T.manque.filter(x=>x>0.01).length,nUnder=T.libre.filter((x,i)=>x>0.01&&T.manque[i]<=0.01).length;
+  const h=!tCap&&!tCh?`Rien de planifié en ${YEAR}`:nOver?`${YEAR} : la charge n'est pas tenue ${nOver} mois sur 12`:`${YEAR} : l'équipe tient la charge tous les mois`;
+  const gaps=[...S.members.map(m=>['m',m]),...S.apps.map(a=>['a',a])].filter(([k,e])=>hasPlan(e,YEAR)&&Math.abs(ecart(plan(e)))>0.01);
+  el.innerHTML=`<div class="title"><h1>${esc(h)}</h1><p>En jours. Chaque équipier ne couvre que les applications auxquelles il est rattaché ; l'app cherche la meilleure répartition possible chaque mois.</p></div>
+  <div class="kpis">
+   <div class="kpi"><b>${fmt(tCap)}</b><span>jours de capacité</span></div>
+   <div class="kpi"><b>${fmt(tCh)}</b><span>jours de charge</span></div>
+   <div class="kpi"><b>${tCap?Math.round(tCh/tCap*100)+' %':'–'}</b><span>taux de charge</span></div>
+   <div class="kpi o"><b>${fmt(tMan)}</b><span>jours non couverts (surcharge)</span></div>
+   <div class="kpi u"><b>${fmt(tLib)}</b><span>jours libres (sous-charge)</span></div>
+  </div>
+  ${gaps.length?`<div class="help"><b>Écarts à replacer :</b> ${gaps.map(([k,e])=>{const g=ecart(plan(e));return `${esc(e.nom)} (${g>0?fmt(g)+' j à ajouter':fmt(-g)+' j en trop'})`}).join(', ')}. <a href="#${gaps[0][0]==='m'?'equipe':'applications'}">Corriger</a></div>`:''}
+  <div class="panel"><h2>Charge et capacité par mois</h2>
+   <div class="legend"><span><i style="background:var(--s1)"></i>Charge couverte</span><span><i style="background:var(--over)"></i>Charge non couverte</span><span><i class="line"></i>Capacité de l'équipe</span></div>
+   <svg id="chart" role="img" aria-label="Charge et capacité par mois"></svg></div>
+  <div class="panel"><h2>Bilan mois par mois</h2>
+   <p class="sub">Ligne Bilan : en rouge, les jours de surcharge (charge qu'aucun équipier rattaché ne peut couvrir) ; en bleu, les jours de sous-charge (capacité non utilisée).</p>
+   <div class="legend"><span><i style="background:var(--d3)"></i>Forte surcharge</span><span><i style="background:var(--d1)"></i>Légère surcharge</span><span><i style="background:var(--mid)"></i>Juste</span><span><i style="background:var(--u1)"></i>Légère sous-charge</span><span><i style="background:var(--u3)"></i>Forte sous-charge</span></div>
+   <div class="tbl scroll"><table class="heat"><thead><tr><th></th>${MOIS.map((m,i)=>`<th class="n${curCls(i)}">${m}</th>`).join('')}<th class="n">Année</th></tr></thead><tbody>
+   <tr><td>Capacité</td>${T.cap.map(v=>`<td class="n">${fmt(v)}</td>`).join('')}<td class="n"><b>${fmt(tCap)}</b></td></tr>
+   <tr><td>Charge</td>${T.ch.map(v=>`<td class="n">${fmt(v)}</td>`).join('')}<td class="n"><b>${fmt(tCh)}</b></td></tr>
+   <tr class="tot"><td>Bilan</td>${T.manque.map((v,i)=>{const d=v>0.01?v:-T.libre[i];return `<td class="c${cellCls(d,T.ch[i])}" data-t="g" data-i="${i}">${d?fmt(Math.abs(d)):'0'}</td>`}).join('')}<td class="n"></td></tr>
+   </tbody></table></div></div>
+  <div class="panel"><h2>Applications : charge non couverte</h2>
+   <p class="sub">Jours de charge sans équipier disponible. Survolez une case pour voir qui couvre l'application.</p>
+   <div class="tbl scroll"><table class="heat"><thead><tr><th>Application</th>${MOIS.map((m,i)=>`<th class="n${curCls(i)}">${m}</th>`).join('')}<th class="n">Année</th></tr></thead><tbody>
+   ${S.apps.map((a,k)=>{const nobody=!S.members.some(m=>(m.apps||[]).includes(a.id));let t=0;return `<tr><td>${esc(a.nom)}${nobody?'<span class="who no">aucun équipier rattaché</span>':''}</td>${chA[k].map((ch,i)=>{const miss=r2(ch-months[i].covered[k]);t+=miss;return `<td class="c${!ch?' e':miss>0.01?(nobody?' none':cellCls(miss,ch)):' z'}" data-t="a" data-k="${k}" data-i="${i}">${!ch?'':miss>0.01?'−'+fmt(miss):'ok'}</td>`}).join('')}<td class="n"><b>${t>0.01?'−'+fmt(t):'ok'}</b></td></tr>`}).join('')||'<tr><td colspan="14" class="mini">Aucune application.</td></tr>'}
+   </tbody></table></div></div>
+  <div class="panel"><h2>Équipiers : jours libres</h2>
+   <p class="sub">Capacité non utilisée après répartition de la charge de leurs applications.</p>
+   <div class="tbl scroll"><table class="heat"><thead><tr><th>Équipier</th>${MOIS.map((m,i)=>`<th class="n${curCls(i)}">${m}</th>`).join('')}<th class="n">Année</th></tr></thead><tbody>
+   ${S.members.map((m,j)=>{let t=0;return `<tr><td>${esc(m.nom)}${(m.apps||[]).length?'':'<span class="who no">aucune application</span>'}</td>${capM[j].map((c,i)=>{const lib=r2(c-months[i].used[j]);t+=lib;return `<td class="c${!c?' e':lib>0.01?cellCls(-lib,c):' z'}" data-t="m" data-k="${j}" data-i="${i}">${!c?'':lib>0.01?fmt(lib):'plein'}</td>`}).join('')}<td class="n"><b>${fmt(t)}</b></td></tr>`}).join('')||'<tr><td colspan="14" class="mini">Aucun équipier.</td></tr>'}
+   </tbody></table></div></div>`;
+  const tip=$('#tip');
+  el.querySelectorAll('td.c[data-t]').forEach(td=>{td.onmousemove=e=>{const i=+td.dataset.i,k=+td.dataset.k,t=td.dataset.t;let h='';
+    if(t==='g')h=`<b>${MOIS[i]} ${YEAR}</b><br>Capacité : ${fmt(T.cap[i])} j<br>Charge : ${fmt(T.ch[i])} j<br>Non couvert : ${fmt(T.manque[i])} j<br>Libre : ${fmt(T.libre[i])} j`;
+    else if(t==='a'){const a=S.apps[k],ch=chA[k][i];h=`<b>${esc(a.nom)}</b> · ${MOIS[i]} ${YEAR}<br>Charge : ${fmt(ch)} j<br>Couvert : ${fmt(months[i].covered[k])} j${months[i].by[k].length?'<br>Par : '+months[i].by[k].map(x=>esc(x.nom)+' ('+fmt(x.v)+' j)').join(', '):''}`}
+    else{const m=S.members[k];h=`<b>${esc(m.nom)}</b> · ${MOIS[i]} ${YEAR}<br>Capacité : ${fmt(capM[k][i])} j<br>Utilisé : ${fmt(months[i].used[k])} j`}
+    tip.innerHTML=h;showTip(e)};td.onmouseleave=()=>tip.style.display='none'});
+  drawChart(T);
+}
+function showTip(e){const t=$('#tip');t.style.display='block';const w=t.offsetWidth,h=t.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;t.style.left=x+'px';t.style.top=y+'px'}
+let ro=null;
+function drawChart(T){
+  const svg=$('#chart');if(!svg)return;
+  const draw=()=>{
+    const W=svg.clientWidth||600,H=290,ml=44,mr=10,mt=14,mb=28;
+    const mx=Math.max(1,...T.ch,...T.cap);const st=niceStep(mx/4);const top=Math.ceil(mx/st)*st;
+    const y=v=>mt+(H-mt-mb)*(1-v/top);const bw=(W-ml-mr)/12;const w=Math.max(6,Math.min(46,bw*.62));let s='';
+    for(let v=0;v<=top+1e-9;v+=st)s+=`<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity="${v?0.12:0.35}"/><text x="${ml-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`;
+    T.ch.forEach((ch,i)=>{const cx=ml+bw*i+bw/2,x=cx-w/2,cov=T.cov[i],miss=Math.max(0,ch-cov);
+      if(cov>0){const hh=y(0)-y(cov);s+=miss>0.01?`<rect x="${x}" y="${y(cov)}" width="${w}" height="${hh}" fill="var(--s1)"/>`:`<path d="${topRound(x,y(cov),w,hh,4)}" fill="var(--s1)"/>`}
+      if(miss>0.01){const y0=cov>0?y(cov)-2:y(0);const hh=y0-y(ch);if(hh>0)s+=`<path d="${topRound(x,y(ch),w,hh,4)}" fill="var(--over)"/>`}
+      s+=`<text x="${cx}" y="${H-8}" text-anchor="middle"${curCls(i)?' style="fill:var(--ink);font-weight:600"':''}>${bw<38?'JFMAMJJASOND'[i]:MOIS[i].replace('.','')}</text>`});
+    let d='';T.cap.forEach((c,i)=>{d+=(i?'L':'M')+(ml+bw*i+bw*.08)+' '+y(c)+'L'+(ml+bw*(i+1)-bw*.08)+' '+y(c)});
+    s+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+    T.ch.forEach((_,i)=>s+=`<rect class="hit" data-i="${i}" x="${ml+bw*i}" y="${mt}" width="${bw}" height="${H-mt-mb}" fill="transparent"/>`);
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+    svg.querySelectorAll('.hit').forEach(r=>{r.onmousemove=e=>{const i=+r.dataset.i;$('#tip').innerHTML=`<b>${MOIS[i]} ${YEAR}</b><br>Capacité : ${fmt(T.cap[i])} j<br>Charge : ${fmt(T.ch[i])} j<br>${T.manque[i]>0.01?'Non couvert : '+fmt(T.manque[i])+' j':'Charge couverte'}<br>Libre : ${fmt(T.libre[i])} j`;showTip(e)};r.onmouseleave=()=>$('#tip').style.display='none'});
+  };
+  if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(svg);draw();
+}
+function topRound(x,y,w,h,r){r=Math.min(r,h,w/2);return `M${x} ${y+h}V${y+r}Q${x} ${y} ${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h}Z`}
+function niceStep(v){const p=10**Math.floor(Math.log10(v||1));const n=v/p;return(n<=1?1:n<=2?2:n<=5?5:10)*p}
+
+/* ----- grilles Équipe / Applications ----- */
+const K={m:{list:()=>S.members,title:'Équipe',add:'Ajouter un équipier',unit:'Capacité',help:'Capacité annuelle en jours, lissée sur 12 mois. Modifiez un mois (congés, temps partiel…) : la case est encadrée et l\'écart à replacer apparaît à droite. « Répartir » le ventile sur les mois non modifiés.'},
+         a:{list:()=>S.apps,title:'Applications',add:'Ajouter une application',unit:'Charge',help:'Charge annuelle en jours, lissée sur 12 mois. Modifiez un mois pour un pic ou un creux : l\'écart à replacer apparaît à droite. « Répartir » le ventile sur les mois non modifiés.'}};
+let GK=null;
+function renderGrid(el,kind){
+  GK=kind;const C=K[kind],L=C.list();
+  const prevY=YEAR-1,canCopy=L.length&&L.every(e=>!hasPlan(e,YEAR))&&L.some(e=>hasPlan(e,prevY));
+  el.innerHTML=`<div class="title"><h1>${C.title} ${YEAR}</h1><div class="row">${canCopy?`<button class="btn sec" id="bCopy">Reprendre ${prevY}</button>`:''}<button class="btn" id="bAdd">${C.add}</button></div><p>${C.help}</p></div>
+  ${L.length?`<div class="tbl scroll"><table class="grid"><thead><tr><th>${kind==='m'?'Équipier et applications':'Application et équipiers'}</th><th class="n">${C.unit} ${YEAR}</th>${MOIS.map((m,i)=>`<th class="n${curCls(i)}">${m}</th>`).join('')}<th>Écart</th></tr></thead>
+  <tbody>${L.map((e,r)=>gridRow(kind,e,r)).join('')}</tbody>
+  <tfoot><tr><th>Total</th><th class="n" id="ft">${fmt(sum(L.map(e=>plan(e).a)))}</th>${MOIS.map((_,i)=>`<th class="n" id="f${i}">${fmt(sum(L.map(e=>plan(e).m[i])))}</th>`).join('')}<th></th></tr></tfoot></table></div>`:
+  `<div class="empty"><h2>Aucun${kind==='m'?' équipier':'e application'}</h2><p>${C.help}</p><button class="btn" id="bAdd2">${C.add}</button></div>`}`;
+  $('#bAdd').onclick=()=>editEntity(kind,null);const b2=$('#bAdd2');if(b2)b2.onclick=()=>editEntity(kind,null);
+  const cp=$('#bCopy');if(cp)cp.onclick=()=>{L.forEach(e=>{if(hasPlan(e,prevY)){e.plan[YEAR]=JSON.parse(JSON.stringify(e.plan[prevY]));save(kind,e,0)}});render();toast('Valeurs de '+prevY+' reprises')};
+  const tb=el.querySelector('tbody');if(!tb)return;
+  tb.addEventListener('change',e=>{const t=e.target;if(t.classList.contains('a'))setAnnual(t);else if(t.classList.contains('m'))setMonth(t)});
+  tb.addEventListener('keydown',e=>{const t=e.target;if(!t.matches('input.m,input.a'))return;const r=+t.dataset.r,c=t.classList.contains('a')?-1:+t.dataset.c;
+    const go=(rr,cc)=>{const n=tb.querySelector(cc<0?`input.a[data-r="${rr}"]`:`input.m[data-r="${rr}"][data-c="${cc}"]`);if(n){e.preventDefault();t.dispatchEvent(new Event('change',{bubbles:true}));n.focus();n.select()}};
+    if(e.key==='Enter'||e.key==='ArrowDown')go(r+1,c);else if(e.key==='ArrowUp')go(r-1,c);else if(e.key==='ArrowRight'&&t.selectionStart===t.value.length&&c<11)go(r,c+1);else if(e.key==='ArrowLeft'&&t.selectionStart===0&&c>-1)go(r,c-1)});
+  tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ent=L[+b.dataset.r];
+    if(b.classList.contains('nm'))editEntity(kind,ent);
+    else if(b.dataset.act==='rep'){const p=ensure(ent);const free=p.l.filter(x=>!x).length;if(!free){p.l=Array(12).fill(false)}relisser(p,!!free);save(kind,ent,0);refreshRow(b.closest('tr'),ent);toast(free?'Écart réparti sur les mois non modifiés':'Tous les mois étaient modifiés : année relissée')}
+    else if(b.dataset.act==='lis'){const p=ensure(ent);relisser(p,false);save(kind,ent,0);refreshRow(b.closest('tr'),ent);toast('Année relissée')}
+});
+}
+function gridRow(kind,e,r){
+  const p=plan(e);const sub=kind==='m'?
+    (()=>{const ap=S.apps.filter(a=>(e.apps||[]).includes(a.id));return `${e.role?`<span class="role">${esc(e.role)}</span>`:''}<span class="who${ap.length?'':' no'}">${ap.length?ap.slice(0,4).map(a=>esc(a.nom)).join(', ')+(ap.length>4?' et '+(ap.length-4)+' autre'+(ap.length>5?'s':''):''):'aucune application'} · <a href="#affectations">gérer</a></span>`})():
+    (()=>{const w=S.members.filter(m=>(m.apps||[]).includes(e.id));return `<span class="who${w.length?'':' no'}">${w.length?w.map(m=>esc(m.nom)).join(', '):'aucun équipier rattaché'}</span>`})();
+  return `<tr data-r="${r}"><td class="name"><button class="nm" data-r="${r}">${esc(e.nom)||'sans nom'}</button>${sub}</td>
+   <td class="n"><input class="a" inputmode="decimal" data-r="${r}" value="${p.a?String(p.a).replace('.',','):''}" aria-label="${esc(e.nom)} total ${YEAR}"></td>
+   ${p.m.map((v,i)=>`<td><input class="m${p.l[i]?' lk':''}" inputmode="decimal" data-r="${r}" data-c="${i}" value="${v?String(v).replace('.',','):''}" aria-label="${esc(e.nom)} ${MOIS[i]}" title="${p.l[i]?'Modifié à la main':'Lissé'}"></td>`).join('')}
+   <td class="gapc">${gapHtml(p,r)}</td></tr>`;
+}
+function gapHtml(p,r){const g=ecart(p);const anyL=p.l.some(x=>x);
+  if(Math.abs(g)<0.01)return `<span class="gap ok">équilibré</span>${anyL?` <button class="btn sec sm" data-act="lis" data-r="${r}" title="Revenir à une répartition égale">Relisser</button>`:''}`;
+  return `<span class="gap"><b>${g>0?fmt(g)+' j à replacer':fmt(-g)+' j en trop'}</b></span> <button class="btn sm" data-act="rep" data-r="${r}">Répartir</button>`}
+function refreshRow(tr,e){const p=plan(e);const r=tr.dataset.r;
+  tr.querySelector('input.a').value=p.a?String(p.a).replace('.',','):'';
+  tr.querySelectorAll('input.m').forEach((inp,i)=>{if(document.activeElement!==inp)inp.value=p.m[i]?String(p.m[i]).replace('.',','):'';inp.classList.toggle('lk',p.l[i]);inp.title=p.l[i]?'Modifié à la main':'Lissé'});
+  tr.querySelector('.gapc').innerHTML=gapHtml(p,r);
+  const L=K[GK].list();$('#ft').textContent=fmt(sum(L.map(x=>plan(x).a)));for(let i=0;i<12;i++)$('#f'+i).textContent=fmt(sum(L.map(x=>plan(x).m[i])));
+}
+function setAnnual(inp){const L=K[GK].list(),e=L[+inp.dataset.r];if(!valid(inp.value)){toast('Saisissez un nombre de jours');refreshRow(inp.closest('tr'),e);return}
+  const p=ensure(e);const a=num(inp.value);if(a===p.a)return;p.a=a;relisser(p,true);save(GK,e);refreshRow(inp.closest('tr'),e)}
+function setMonth(inp){const L=K[GK].list(),e=L[+inp.dataset.r],i=+inp.dataset.c;if(!valid(inp.value)){toast('Saisissez un nombre de jours');refreshRow(inp.closest('tr'),e);return}
+  const p=ensure(e);const v=num(inp.value);if(v===p.m[i]){inp.value=v?String(v).replace('.',','):'';return}p.m[i]=v;p.l[i]=true;inp.value=v?String(v).replace('.',','):'';save(GK,e);refreshRow(inp.closest('tr'),e)}
+
+/* ----- affectations ----- */
+const LF={q:'',f:'all',role:''};
+function renderLinks(el){
+  if(!S.members.length||!S.apps.length){el.innerHTML=`<div class="title"><h1>Affectations</h1></div><div class="empty"><h2>Il faut des équipiers et des applications</h2><p>Ajoutez au moins un équipier et une application, puis rattachez-les ici.</p><div class="row"><a class="btn" href="#equipe" style="text-decoration:none">Équipe</a><a class="btn sec" href="#applications" style="text-decoration:none">Applications</a></div></div>`;return}
+  const roles=[...new Set(S.members.map(m=>m.role).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  el.innerHTML=`<div class="title"><h1>Affectations</h1><p>Cochez les applications sur lesquelles travaille chaque équipier. Une ligne par application, une colonne par équipier ; les changements sont enregistrés tout de suite.</p></div>
+  <div class="bar2">
+   <label style="flex:1;min-width:200px">Rechercher une application<input type="text" id="lq" value="${esc(LF.q)}" placeholder="Nom de l'application…"></label>
+   <label>Afficher<select id="lf">${[['all','Toutes les applications'],['none','Sans équipier'],['miss','Non couvertes en '+YEAR],['mine','Avec au moins un équipier']].map(([v,t])=>`<option value="${v}"${LF.f===v?' selected':''}>${t}</option>`).join('')}</select></label>
+   ${roles.length?`<label>Rôle des équipiers<select id="lr"><option value="">Tous les rôles</option>${roles.map(r=>`<option${LF.role===r?' selected':''}>${esc(r)}</option>`).join('')}</select></label>`:''}
+  </div>
+  <div id="linksT"></div><p class="mini" id="lcount"></p>`;
+  $('#lq').oninput=e=>{LF.q=e.target.value;drawLinks()};
+  $('#lf').onchange=e=>{LF.f=e.target.value;drawLinks()};
+  const lr=$('#lr');if(lr)lr.onchange=e=>{LF.role=e.target.value;drawLinks()};
+  drawLinks();
+}
+function drawLinks(){
+  const box=$('#linksT');if(!box)return;const old=box.querySelector('.lt');const sc=old?[old.scrollTop,old.scrollLeft]:null;
+  const mem=S.members.filter(m=>!LF.role||m.role===LF.role);
+  let miss=null;if(LF.f==='miss'){const {months,chA}=compute();miss=new Set(S.apps.filter((a,k)=>chA[k].some((ch,i)=>ch-months[i].covered[k]>0.01)).map(a=>a.id))}
+  const q=LF.q.trim().toLowerCase();
+  const apps=S.apps.filter(a=>{const n=S.members.filter(m=>(m.apps||[]).includes(a.id)).length;
+    if(q&&!String(a.nom||'').toLowerCase().includes(q))return false;
+    if(LF.f==='none')return n===0;if(LF.f==='mine')return n>0;if(LF.f==='miss')return miss.has(a.id);return true});
+  box.innerHTML=apps.length?`<div class="lt"><table class="links"><thead><tr><th class="app">Application<span class="cnt">charge ${YEAR}</span></th>${mem.map(m=>{const n=(m.apps||[]).length;const allOn=apps.every(a=>(m.apps||[]).includes(a.id));return `<th class="mem">${esc(m.nom)}${m.role?`<span class="role">${esc(m.role)}</span>`:''}<span class="cnt">${n} app${n>1?'s':''}</span><button class="btn sec sm" data-all="${esc(m.id)}" data-on="${allOn?0:1}" title="${allOn?'Décocher':'Cocher'} les ${apps.length} applications affichées">${allOn?'Aucune':'Toutes'}</button></th>`}).join('')}</tr></thead>
+   <tbody>${apps.map(a=>{const n=S.members.filter(m=>(m.apps||[]).includes(a.id)).length;return `<tr data-a="${esc(a.id)}"><td class="app"><b>${esc(a.nom)}</b><span class="cnt${n?'':' no'}">${fmt(plan(a).a)} j · ${n?n+' équipier'+(n>1?'s':''):'aucun équipier'}</span></td>${mem.map(m=>{const on=(m.apps||[]).includes(a.id);return `<td class="ck${on?' on':''}"><label><input type="checkbox" data-m="${esc(m.id)}"${on?' checked':''} aria-label="${esc(m.nom)} sur ${esc(a.nom)}"></label></td>`}).join('')}</tr>`}).join('')}</tbody></table></div>`:
+   '<div class="empty"><p>Aucune application ne correspond à ces filtres.</p></div>';
+  $('#lcount').textContent=apps.length+' application'+(apps.length>1?'s':'')+' affichée'+(apps.length>1?'s':'')+' sur '+S.apps.length+(mem.length<S.members.length?', '+mem.length+' équipiers sur '+S.members.length:'')+'.';
+  const nl=box.querySelector('.lt');if(nl&&sc){nl.scrollTop=sc[0];nl.scrollLeft=sc[1]}
+  const t=box.querySelector('table');if(!t)return;
+  t.addEventListener('change',e=>{const c=e.target;if(c.type!=='checkbox')return;const m=S.members.find(x=>x.id===c.dataset.m);const aid=c.closest('tr').dataset.a;
+    m.apps=(m.apps||[]).filter(x=>x!==aid);if(c.checked)m.apps.push(aid);c.closest('td').classList.toggle('on',c.checked);save('m',m,500);updLinkCounts()});
+  t.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const m=S.members.find(x=>x.id===b.dataset.all);const ids=apps.map(a=>a.id);const on=b.dataset.on==='1';
+    m.apps=(m.apps||[]).filter(x=>!ids.includes(x));if(on)m.apps.push(...ids);save('m',m,0);drawLinks();toast(on?ids.length+' applications cochées pour '+m.nom:'Applications affichées décochées pour '+m.nom)});
+}
+function updLinkCounts(){document.querySelectorAll('.links tbody tr').forEach(tr=>{const id=tr.dataset.a;const a=S.apps.find(x=>x.id===id);const n=S.members.filter(m=>(m.apps||[]).includes(id)).length;const c=tr.querySelector('.cnt');c.textContent=fmt(plan(a).a)+' j · '+(n?n+' équipier'+(n>1?'s':''):'aucun équipier');c.classList.toggle('no',!n)});
+  document.querySelectorAll('.links th.mem').forEach(th=>{const m=S.members.find(x=>x.id===th.querySelector('[data-all]').dataset.all);const n=(m.apps||[]).length;th.querySelector('.cnt').textContent=n+' app'+(n>1?'s':'')})}
+
+/* ----- fiche ----- */
+function editEntity(kind,e){
+  const isNew=!e,L=K[kind].list();const p=e?plan(e):blank();
+  openDlg(`<form id="fE"><h2>${isNew?K[kind].add:'Modifier'}</h2><div class="form">
+   <label>Nom<input type="text" name="nom" required value="${esc(e?.nom||'')}"></label>
+   ${kind==='m'?`<label>Rôle (facultatif)<input type="text" name="role" value="${esc(e?.role||'')}" placeholder="ex. DevOps, développeur…"></label>`:''}
+   <label>${K[kind].unit} annuelle ${YEAR} (jours, lissée sur 12 mois)<input type="text" inputmode="decimal" name="a" value="${p.a?String(p.a).replace('.',','):''}"></label>
+   ${kind==='m'?'<p class="mini">Les applications de l\'équipier se rattachent dans l\'onglet Affectations.</p>':''}
+  </div><div class="acts">${isNew?'':'<button type="button" class="btn danger left" id="dDel">Supprimer</button>'}<button type="button" class="btn sec" id="dNo">Annuler</button><button class="btn">Enregistrer</button></div></form>`);
+  $('#dNo').onclick=closeDlg;
+  $('#fE').onsubmit=ev=>{ev.preventDefault();const fd=new FormData(ev.target);if(!valid(fd.get('a'))){toast('Saisissez un nombre de jours');return}
+    const o=e||{id:uid(),o:Math.max(0,...L.map(x=>x.o||0))+1,plan:{}};o.nom=String(fd.get('nom')).trim();if(kind==='m'){o.role=String(fd.get('role')||'').trim();o.apps=o.apps||[]}
+    const a=num(fd.get('a'));const pp=ensure(o);if(a!==pp.a||isNew){pp.a=a;relisser(pp,true)}
+    if(isNew)L.push(o);closeDlg();save(kind,o,0);render();toast(isNew?'Ajouté':'Enregistré')};
+  if(!isNew)$('#dDel').onclick=()=>{openDlg(`<h2>Supprimer « ${esc(e.nom)} » ?</h2><p>Toutes ses valeurs, toutes années confondues, seront supprimées.</p><div class="acts"><button class="btn sec" id="cNo">Annuler</button><button class="btn danger" id="cYes">Supprimer</button></div>`);
+    $('#cNo').onclick=closeDlg;$('#cYes').onclick=()=>{closeDlg();L.splice(L.indexOf(e),1);remove(kind,e.id);
+      if(kind==='a')S.members.forEach(m=>{if((m.apps||[]).includes(e.id)){m.apps=m.apps.filter(x=>x!==e.id);save('m',m,0)}});render();toast('Supprimé')}};
+  setTimeout(()=>$('#fE input')?.focus(),30);
+}
+function openDlg(h){$('#dlgBody').innerHTML=h;const d=$('#dlg');if(!d.open)d.showModal()}
+function closeDlg(){const d=$('#dlg');if(d.open)d.close()}
+
+function loadDemo(){
+  const y=YEAR;const mk=(nom,a,extra={})=>{const o={id:uid(),o:0,nom,plan:{}};Object.assign(o,extra);const p=ensure(o,y);p.a=a;relisser(p,false);return o};
+  const apps=[mk('Application A',180),mk('Application B',90),mk('Application C',140),mk('Application D',60),mk('Application E',120)];apps.forEach((a,i)=>a.o=i);
+  const id=n=>apps[n].id;
+  const mem=[mk('Équipier 1',200,{role:'DevOps',apps:[id(0),id(3)]}),mk('Équipier 2',190,{role:'DevOps',apps:[id(0),id(4)]}),mk('Équipier 3',180,{role:'Développeur',apps:[id(1),id(2)]}),mk('Équipier 4',100,{role:'Développeur',apps:[id(2)]})];mem.forEach((m,i)=>m.o=i);
+  mem.forEach(m=>{const p=m.plan[y];p.m[7]=Math.max(0,p.m[7]-6);p.l[7]=true;relisser(p,true)});
+  S.apps=apps;S.members=mem;[...apps.map(a=>['a',a]),...mem.map(m=>['m',m])].forEach(([k,e])=>save(k,e,0));render();toast('Exemple fictif chargé')
+}
+
+addEventListener('hashchange',render);
+render();
+(async()=>{if(window.claude&&claude.use)return initStore();
+ if(await initApi())return;
+ for(let i=0;i<15&&!(window.claude&&claude.use);i++)await new Promise(r=>setTimeout(r,100));
+ if(window.claude&&claude.use)initStore();else{S.mode='local';localLoad();S.ready=true;setStatus();render()}})();
+}
+</script>
+</body>
+</html>

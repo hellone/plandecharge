@@ -1,0 +1,12 @@
+{
+  "name": "plandecharge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plan de charge d'équipe : capacité des équipiers, charge des applications, surcharge et sous-charge mois par mois.",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "ALLOW_NO_AUTH=1 node --disable-warning=ExperimentalWarning server.js"
+  }
+}

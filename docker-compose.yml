@@ -1,0 +1,33 @@
+# Plan de charge - déploiement sur le VPS, derrière le Traefik de n8n (HTTPS automatique),
+# à l'adresse https://courtside-basket.fr/plandecharge/ (même domaine que Courtside).
+# Prérequis : fichier .env à côté de ce fichier (voir .env.example).
+# Lancement / mise à jour : bash deploy.sh
+services:
+  plandecharge:
+    build: .
+    container_name: plandecharge
+    restart: unless-stopped
+    environment:
+      - APP_USER=${APP_USER:-equipe}
+      - APP_PASSWORD=${APP_PASSWORD:?définir APP_PASSWORD dans .env}
+      - BASE_PATH=/plandecharge
+      - DATA_DIR=/data
+    volumes:
+      - ./data:/data          # base SQLite (plandecharge.db) : à sauvegarder
+    mem_limit: 256m
+    networks:
+      - n8n_default
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      # Même domaine que Courtside, mais seulement le chemin /plandecharge (priorité plus haute que le routeur courtside)
+      - traefik.http.routers.plandecharge.rule=Host(`${PLANDECHARGE_DOMAIN:-courtside-basket.fr}`) && PathPrefix(`/plandecharge`)
+      - traefik.http.routers.plandecharge.priority=100
+      - traefik.http.routers.plandecharge.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.plandecharge.tls=true
+      - traefik.http.routers.plandecharge.tls.certresolver=${TRAEFIK_CERTRESOLVER:-mytlschallenge}
+      - traefik.http.services.plandecharge.loadbalancer.server.port=3000
+
+networks:
+  n8n_default:
+    external: true
