@@ -439,7 +439,7 @@ function updLinkCounts(){document.querySelectorAll('.links tbody tr').forEach(tr
 
 /* ----- fiche ----- */
 function editEntity(kind,e){
-  const isNew=!e,L=K[kind].list();const p=e?plan(e):blank();
+  const isNew=!e,L=K[kind].list();const p=e?plan(e):blank();if(isNew&&kind==='m')p.a=220; /* capacité annuelle par défaut d'un nouvel équipier */
   openDlg(`<form id="fE"><h2>${isNew?K[kind].add:'Modifier'}</h2><div class="form">
    <label>Nom<input type="text" name="nom" required value="${esc(e?.nom||'')}"></label>
    ${kind==='m'?`<label>Rôle (facultatif)<input type="text" name="role" value="${esc(e?.role||'')}" placeholder="ex. DevOps, développeur…"></label>`:''}
