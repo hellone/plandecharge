@@ -134,6 +134,7 @@ dialog::backdrop{background:rgba(10,13,24,.55)}
       <a href="#affectations">Affectations</a>
     </nav>
     <select class="hsel" id="year" aria-label="Année"></select>
+    <button class="hsel" id="bExport" type="button" style="cursor:pointer">Exporter Excel</button>
   </div>
 </header>
 <main>
@@ -467,6 +468,38 @@ function loadDemo(){
   mem.forEach(m=>{const p=m.plan[y];p.m[7]=Math.max(0,p.m[7]-6);p.l[7]=true;relisser(p,true)});
   S.apps=apps;S.members=mem;[...apps.map(a=>['a',a]),...mem.map(m=>['m',m])].forEach(([k,e])=>save(k,e,0));render();toast('Exemple fictif chargé')
 }
+
+/* ---------- export Excel ---------- */
+let xlsxP=null;
+function loadXLSX(){if(window.XLSX)return Promise.resolve();return xlsxP||(xlsxP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=()=>{xlsxP=null;rej(new Error('lib'))};document.head.appendChild(sc)}))}
+function buildWorkbook(){
+  const y=YEAR,{months,capM,chA,T}=compute(),r1=v=>Math.round(v*10)/10;
+  const M=MOIS.map(m=>m.replace('.',''));
+  const appName=id=>(S.apps.find(a=>a.id===id)||{}).nom||'';
+  const eq=[['Équipier','Rôle','Applications','Capacité annuelle',...M,'Total des mois','Écart à replacer']];
+  S.members.forEach(m=>{const p=plan(m);eq.push([m.nom,m.role||'',(m.apps||[]).map(appName).filter(Boolean).join(', '),p.a,...p.m,r1(sum(p.m)),ecart(p)])});
+  const ap=[['Application','Équipiers','Charge annuelle',...M,'Total des mois','Écart à replacer']];
+  S.apps.forEach(a=>{const p=plan(a);ap.push([a.nom,S.members.filter(m=>(m.apps||[]).includes(a.id)).map(m=>m.nom).join(', '),p.a,...p.m,r1(sum(p.m)),ecart(p)])});
+  const af=[['Application',...S.members.map(m=>m.nom)]];
+  S.apps.forEach(a=>af.push([a.nom,...S.members.map(m=>(m.apps||[]).includes(a.id)?'X':'')]));
+  const sy=[['Bilan '+y,...M,'Année'],['Capacité',...T.cap.map(r1),r1(sum(T.cap))],['Charge',...T.ch.map(r1),r1(sum(T.ch))],['Charge couverte',...T.cov.map(r1),r1(sum(T.cov))],['Surcharge (non couvert)',...T.manque.map(r1),r1(sum(T.manque))],['Sous-charge (jours libres)',...T.libre.map(r1),r1(sum(T.libre))],[],
+    ['Charge non couverte par application',...M,'Année']];
+  S.apps.forEach((a,k)=>{const v=chA[k].map((ch,i)=>r1(Math.max(0,ch-months[i].covered[k])));sy.push([a.nom,...v,r1(sum(v))])});
+  sy.push([],['Jours libres par équipier',...M,'Année']);
+  S.members.forEach((m,j)=>{const v=capM[j].map((c,i)=>r1(Math.max(0,c-months[i].used[j])));sy.push([m.nom,...v,r1(sum(v))])});
+  const wb=XLSX.utils.book_new(),add=(a,n,w)=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=a[0].map((_,i)=>({wch:i===0?28:(w&&w[i])||9}));XLSX.utils.book_append_sheet(wb,ws,n)};
+  add(sy,'Synthèse '+y);add(eq,'Équipe '+y,{1:14,2:40,3:12});add(ap,'Applications '+y,{1:40,2:12});add(af,'Affectations',{});
+  return XLSX.write(wb,{type:'array',bookType:'xlsx'});
+}
+$('#bExport').onclick=async()=>{
+  if(!S.members.length&&!S.apps.length){toast('Rien à exporter pour l\'instant');return}
+  try{await loadXLSX()}catch(e){toast('Export impossible : bibliothèque Excel non chargée');return}
+  const data=buildWorkbook(),name=`plan-de-charge-${YEAR}.xlsx`;
+  const dlc=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;
+  if(dlc){try{await dlc.save({filename:name,data})}catch(e){if(e&&e.code!=='declined')toast('Export impossible ('+(e.code||'erreur')+')')}return}
+  const url=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
 
 addEventListener('hashchange',render);
 render();
